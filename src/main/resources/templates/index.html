@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>После — планы на вечер</title><link rel="stylesheet" th:href="@{/styles.css}">
+</head>
+<body>
+<header class="topbar"><a class="brand" href="/"><span class="brand-mark">п.</span><span>после<span class="brand-dot">.</span></span></a><span class="top-note"><i></i> маленькие планы, большие вечера</span><a href="#add" class="add-link">+ Своя идея</a></header>
+<main>
+<section class="hero">
+  <div class="hero-copy"><div class="eyebrow"><span class="spark">✳</span> ТВОЯ КАРТА МАЛЕНЬКИХ ПРИКЛЮЧЕНИЙ</div>
+    <h1>День закончился.<br><em>Вечер — нет.</em></h1>
+    <p class="intro">Не обязательно ждать отпуска, чтобы сменить обстановку.<br>Выбери настроение — и устрой себе что-нибудь хорошее.</p>
+    <form id="pick-form" method="post" action="/pick"><button id="pick-button" class="pick-button" type="submit"><span>✳</span> Удиви меня <b>↗</b></button></form>
+    <p class="pick-hint">случайная идея из твоего списка</p>
+  </div>
+  <div class="hero-art" aria-label="Иллюстрация вечернего неба"><div class="sun"></div><div class="moon"></div><div class="hill hill-back"></div><div class="hill hill-front"></div><span class="art-star s1">✳</span><span class="art-star s2">✦</span><span class="art-star s3">·</span><div class="art-caption"><span id="clock" th:text="${currentTime}">--:--:--</span> <span>·</span> самое время</div></div>
+</section>
+<section class="stats"><div><strong th:text="${total}">6</strong><span>идей для вечера</span></div><div class="stat-divider"></div><div><strong th:text="${done}">0</strong><span>уже прожито</span></div><div class="stats-note">хороший вечер не случается сам<br><b>но начинается с маленькой идеи</b></div></section>
+<section class="ideas" id="ideas">
+  <div class="section-head"><div><div class="eyebrow">ТВОЙ СПИСОК</div><h2>Куда занесёт сегодня?</h2></div><span class="idea-count" th:text="${total} + ' ИДЕЙ'">6 ИДЕЙ</span></div>
+  <nav class="filters"><a th:href="@{/}" th:classappend="${category == 'Все'} ? ' active' : ''">Все идеи</a><a th:each="cat : ${categories}" th:text="${cat}" th:href="@{/(category=${cat})}" th:classappend="${category == cat} ? ' active' : ''">Прогулка</a></nav>
+  <div class="picked pick-result" id="picked" hidden aria-live="polite"><span>✳ ТВОЙ ПЛАН НА СЕГОДНЯ</span><strong id="pick-title">Идея</strong><p id="pick-description">Описание</p><small><span id="pick-minutes">30</span> минут · <span id="pick-category">Категория</span></small><div class="pick-message" id="pick-message"></div></div>
+  <div class="notice" th:if="${notice != null}" th:text="${notice}"></div>
+  <div class="grid"><article class="card" th:each="a,iter : ${adventures}" th:classappend="${a.completed} ? ' completed' : ''">
+    <div class="card-top"><span class="card-number" th:text="'№ ' + ${#numbers.formatInteger(iter.count, 2)}">№ 01</span><span class="tag" th:text="${a.category}">Прогулка</span></div>
+    <h3 th:text="${a.title}">Найти самую тихую улицу</h3><p class="card-desc" th:text="${a.description}">Описание приключения</p>
+    <div class="card-bottom"><span class="duration"><span>◷</span> <span th:text="${a.minutes} + ' мин'">35 мин</span></span><form th:action="@{'/adventures/' + ${a.id} + '/done'}" method="post"><button class="done-button" type="submit" th:text="${a.completed} ? '↶ Вернуть' : '✓ Прожито'">✓ Прожито</button></form></div>
+  </article></div>
+  <div class="empty" th:if="${total == 0}">Здесь пока тихо. Добавь свою первую идею ниже ✳</div>
+</section>
+<section class="add-section" id="add"><div class="add-copy"><div class="eyebrow">ЛУЧШИЕ ПЛАНЫ — СВОИ</div><h2>Придумал что-то?<br><em>Сохрани на потом.</em></h2><p>Добавь идею в свою коллекцию — пусть ждёт подходящего вечера.</p></div>
+<form class="idea-form" action="/adventures" method="post"><label>КАК НАЗОВЁМ?<input name="title" placeholder="Например, встретить рассвет у воды" maxlength="100" required></label><label>ЧТО БУДЕМ ДЕЛАТЬ?<textarea name="description" placeholder="Пара слов, чтобы вспомнить настроение…" maxlength="700" required></textarea></label><div class="form-row"><label>НАСТРОЕНИЕ<input name="category" placeholder="Прогулка, вкус…" maxlength="40" required></label><label>МИНУТ<input name="minutes" type="number" min="5" max="240" value="30" required></label></div><button class="submit-button" type="submit">Добавить в список <span>↗</span></button></form></section>
+</main><footer><a class="brand" href="/"><span class="brand-mark">п.</span><span>после<span class="brand-dot">.</span></span></a><span>Сделано для вечеров, которые запоминаются.</span><span>Spring Boot · Java · H2</span></footer>
+<script>
+(() => {
+  const clock = document.getElementById('clock');
+  const clockFormatter = new Intl.DateTimeFormat('ru-RU', {
+    timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+  });
+  const updateClock = () => { clock.textContent = clockFormatter.format(new Date()); };
+  updateClock();
+  window.setInterval(updateClock, 1000);
+
+  const form = document.getElementById('pick-form');
+  const button = document.getElementById('pick-button');
+  const result = document.getElementById('picked');
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    button.disabled = true;
+    button.classList.add('loading');
+    document.getElementById('pick-message').textContent = '';
+    try {
+      const response = await fetch('/api/pick', { method: 'POST', headers: { 'Accept': 'application/json' } });
+      if (!response.ok) throw new Error('Сервер ответил с ошибкой. Попробуй ещё раз.');
+      const idea = await response.json();
+      result.hidden = false;
+      document.getElementById('pick-title').textContent = idea.title || 'Сегодня без плана';
+      document.getElementById('pick-description').textContent = idea.description || '';
+      document.getElementById('pick-minutes').textContent = idea.minutes || '';
+      document.getElementById('pick-category').textContent = idea.category || '';
+      document.getElementById('pick-message').textContent = idea.message || '';
+      result.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (error) {
+      result.hidden = false;
+      document.getElementById('pick-title').textContent = 'Не получилось выбрать идею';
+      document.getElementById('pick-description').textContent = '';
+      document.getElementById('pick-message').textContent = error.message;
+      result.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } finally {
+      button.disabled = false;
+      button.classList.remove('loading');
+    }
+  });
+})();
+</script>
+</body></html>
+
+
+
+
